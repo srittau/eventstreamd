@@ -14,7 +14,7 @@ from urllib.parse import ParseResult, parse_qs, urlparse
 from evtstrd.auth import check_auth
 from evtstrd.config import Config
 from evtstrd.dispatcher import Dispatcher
-from evtstrd.filters import Filter, parse_filter
+from evtstrd.filters import Filter, get_event_filter, parse_filter
 from evtstrd.http import (
     CGIArgumentError,
     Header,
@@ -122,7 +122,10 @@ class HTTPHandler:
         headers: Mapping[str, str],
     ) -> None:
         subsystem, filters = self._parse_event_args(url.query)
-        expire, _ = await check_auth("events", headers, subsystem=subsystem)
+        expire, auth_data = await check_auth(
+            "events", headers, subsystem=subsystem
+        )
+        event_filter = get_event_filter(auth_data, subsystem)
         response_headers = self._default_headers() + [
             ("Transfer-Encoding", "chunked"),
             ("Content-Type", "text/event-stream"),
@@ -139,7 +142,13 @@ class HTTPHandler:
         write_http_head(writer, HTTPStatus.OK, response_headers)
         referer = headers.get("referer")
         await self._dispatcher.handle_listener(
-            reader, writer, referer, subsystem, filters, expire=expire
+            reader,
+            writer,
+            referer,
+            subsystem,
+            filters,
+            expire=expire,
+            event_filter=event_filter,
         )
 
     def _parse_event_args(self, query: str) -> tuple[str, list[Filter]]:

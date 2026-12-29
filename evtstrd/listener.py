@@ -12,7 +12,7 @@ from jsonget import JsonValue
 from evtstrd.config import Config
 from evtstrd.events import Event, JSONEvent, LogoutEvent, PingEvent
 from evtstrd.exc import DisconnectedError
-from evtstrd.filters import Filter
+from evtstrd.filters import EventFilter, Filter
 from evtstrd.http import write_chunk, write_last_chunk
 from evtstrd.util import sleep_until
 
@@ -32,6 +32,7 @@ class Listener:
         self._config = config
         self.subsystem = subsystem
         self.filters = filters
+        self.event_filter: EventFilter | None = None
         self.reader = reader
         self.writer = writer
         self.on_close: Callable[[Listener], None] | None = None
@@ -60,6 +61,10 @@ class Listener:
         id: str | None = None,
     ) -> None:
         if all(f(data) for f in self.filters):
+            if self.event_filter is not None and not self.event_filter(
+                event_type, data, id
+            ):
+                return
             logging.debug(f"notifying client {self}")
             event = JSONEvent(event_type, data, id)
             try:

@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from jsonget import JsonValue
 
 from evtstrd.config import Config
-from evtstrd.filters import Filter
+from evtstrd.filters import EventFilter, Filter
 from evtstrd.listener import Listener
 from evtstrd.stats import ServerStats
 
@@ -35,9 +35,10 @@ class Dispatcher:
         filters: Iterable[Filter],
         *,
         expire: datetime.datetime | None = None,
+        event_filter: EventFilter | None = None,
     ) -> None:
         listener = self._setup_listener(
-            reader, writer, referer, subsystem, filters
+            reader, writer, referer, subsystem, filters, event_filter
         )
         await self._run_listener(listener, expire)
 
@@ -48,9 +49,11 @@ class Dispatcher:
         referer: str | None,
         subsystem: str,
         filters: Iterable[Filter],
+        event_filter: EventFilter | None,
     ) -> Listener:
         listener = Listener(self._config, reader, writer, subsystem, filters)
         listener.referer = referer
+        listener.event_filter = event_filter
         listener.on_close = self._remove_listener
         self._listeners[subsystem].append(listener)
         self._stats.total_connections += 1

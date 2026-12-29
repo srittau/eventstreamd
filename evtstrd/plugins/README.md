@@ -32,5 +32,30 @@ async def check_auth(route, headers, **kwargs): ...
     * `expire` (optional) - If status is `"ok"` and this is not `None`,
       will send a `logout` event when this time is reached. Must be
       a `datetime` object without timezone or timezone set to UTC.
+    * `data` (optional) - Any object to pass to the filter plugin for this
+      listener. The server does not interpret it.
 
   Unknown fields are ignored.
+
+## `filter.py` - Per-listener event filtering
+
+To decide which events a listener receives, define a synchronous function:
+
+```python
+def filter_event(auth_data, subsystem, event_type, data, event_id) -> bool: ...
+```
+
+* `auth_data` is the `data` returned by `check_auth` for this subscription,
+  or `None` if no auth plugin or data was provided.
+* `subsystem` is the subscribed subsystem.
+* `event_type`, `data` and `event_id` are the event name, JSON payload and
+  optional ID. Treat the payload as read-only: it is shared among listeners.
+
+The server calls the plugin after the listener's query filters match.
+Return `True` to deliver the event. Any other result or an exception skips
+this delivery without affecting other listeners. Do not block the event loop.
+Without `filter.py`, only the query filters apply. Server-generated `ping`
+and `logout` events are not filtered.
+
+For example, `example_auth.py` returns a set of allowed event types and
+`example_filter.py` checks membership in that set.

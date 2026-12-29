@@ -22,6 +22,7 @@ async def check_auth(
         return {
             "status": "ok",
             "expire": datetime.datetime.utcnow() + timedelta(minutes=1),
+            "data": {"created", "updated"},
         }
     else:
         return {"status": "forbidden"}

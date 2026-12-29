@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+* Support a filter plugin that uses authorization data to select events
+  for each listener.
+
+### Fixed
+
+* Report import errors inside installed plugins instead of treating the
+  plugins as absent.
+
 ## 2026.4.0 – 2026-04-13
 
 ### Added

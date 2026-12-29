@@ -1,11 +1,39 @@
 import datetime
+import logging
 import re
 from collections.abc import Callable
+from inspect import iscoroutinefunction
 from typing import Any, TypeAlias, cast
 
 from jsonget import JsonType, JsonValue, json_get
 
 from evtstrd.date import parse_iso_date
+from evtstrd.exc import PluginError
+from evtstrd.plugins import load_plugin
+
+EventFilter: TypeAlias = Callable[[str, JsonValue, str | None], bool]
+
+
+def get_event_filter(auth_data: object, subsystem: str) -> EventFilter | None:
+    """Bind the optional filter plugin to one authenticated subscription."""
+    plugin = load_plugin("filter", "filter_event")
+    if plugin is None:
+        return None
+    if not callable(plugin) or iscoroutinefunction(plugin):
+        raise PluginError("filter", "expected a synchronous filter_event")
+
+    def filter_event(
+        event_type: str, data: JsonValue, event_id: str | None
+    ) -> bool:
+        try:
+            allowed = plugin(auth_data, subsystem, event_type, data, event_id)
+            return allowed is True
+        except Exception:
+            logging.exception("filter plugin failed; skipping this delivery")
+            return False
+
+    return filter_event
+
 
 _Comparator: TypeAlias = Callable[[str, Any], bool]
 

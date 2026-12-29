@@ -7,8 +7,12 @@ from evtstrd.exc import PluginError
 def load_plugin(plugin: str, obj: str) -> Any | None:
     try:
         pkg = import_module("." + plugin, "evtstrd.plugins")
-    except ImportError:
+    except ModuleNotFoundError as exc:
+        # A missing dependency must not silently disable an installed plugin.
+        if exc.name != f"evtstrd.plugins.{plugin}":
+            raise
         return None
-    if not hasattr(pkg, obj):
+    value = getattr(pkg, obj, None)
+    if value is None:
         raise PluginError(plugin, f"object '{obj}' not found")
-    return getattr(pkg, obj)
+    return value
